@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据可视化工具</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js">
+    </script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js">
+    </script>
+    <script>
+        (function() {
+            var saved = localStorage.getItem('theme');
+            var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.setAttribute('data-theme', saved || (prefersDark ? 'dark' : 'light'));
+        })();
+    </script>
+    <style>
+        /* ========== CSS Variables ========== */
+        :root {
+            --bg: #f0f2f5;
+            --card-bg: #ffffff;
+            --title-bg: #e8eaed;
+            --toolbar-bg: #f5f6f8;
+            --primary: #005fb8;
+            --primary-hover: #004a94;
+            --primary-light: rgba(0, 95, 184, 0.08);
+            --text: #1a1a1a;
+            --text-secondary: #5a5a5a;
+            --text-tertiary: #8a8a8a;
+            --border: #d0d0d0;
+            --border-light: #e4e4e4;
+            --radius: 4px;
+            --radius-sm: 3px;
+            --font: 'Segoe UI Variable', 'Segoe UI', -apple-system, 'PingFang SC', sans-serif;
+            --font-mono: 'Cascadia Code', 'Consolas', 'SF Mono', monospace;
+            --table-header-bg: #f5f5f5;
+            --table-border: #e0e0e0;
+            --table-cell-border: #e8e8e8;
+            --table-row-hover: #f0f4fa;
+            --table-first-col-bg: #f8f8f8;
+            --cell-focus-bg: rgba(0, 95, 184, 0.06);
+            --cell-focus-border: #005fb8;
+            --scrollbar-thumb: #c0c0c0;
+            --scrollbar-thumb-hover: #a0a0a0;
+            --toast-bg: #2b2b2b;
+            --toast-text: #fff;
+            --btn-hover: #e8e8e8;
+            --btn-active: #d0d0d0;
+            --status-bg: #f8f8f8;
+            --win-btn-hover: rgba(0,0,0,0.06);
+            --win-btn-close-hover: #e81123;
+            --chart-grid: #e8e8e8;
+        }
+
+        [data-theme="dark"] {
+            --bg: #1f1f1f;
+            --card-bg: #2d2d2d;
+            --title-bg: #1a1a1a;
+            --toolbar-bg: #252525;
+            --primary: #60a5fa;
+            --primary-hover: #7bb8ff;
+            --primary-light: rgba(96, 165, 250, 0.12);
+            --text: #e8e8e8;
+            --text-secondary: #9a9a9a;
+            --text-tertiary: #6a6a6a;
+            --border: #3d3d3d;
+            --border-light: #353535;
+            --table-header-bg: #2a2a2a;
+            --table-border: #3a3a3a;
+            --table-cell-border: #353535;
+            --table-row-hover: #333840;
+            --table-first-col-bg: #282828;
+            --cell-focus-bg: rgba(96, 165, 250, 0.1);
+            --cell-focus-border: #60a5fa;
+            --scrollbar-thumb: #505050;
+            --scrollbar-thumb-hover: #606060;
+            --toast-bg: #e8e8e8;
+            --toast-text: #1a1a1a;
+            --btn-hover: #3a3a3a;
+            --btn-active: #454545;
+            --status-bg: #252525;
+            --win-btn-hover: rgba(255,255,255,0.08);
+            --win-btn-close-hover: #e81123;
+            --chart-grid: #3a3a3a;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
+            overflow: hidden;
+            height: 100vh;
+            -webkit-font-smoothing: antialiased;
+            user-select: none;
+        }
+
+        /* ============================================================
+                   TITLE BAR
+                   ============================================================ */
+        .title-bar {
+            height: 32px;
+            background: var(--title-bg);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            -webkit-app-region: drag;
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+        .title-bar .title-label {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            padding-left: 12px;
+            font-size: 0.78rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            letter-spacing: -0.1px;
+        }
+        .title-bar .title-label svg { opacity: 0.65; }
+
+        .window-controls {
+            display: flex;
+            height: 100%;
+            -webkit-app-region: no-drag;
+        }
+        .win-btn {
+            width: 46px;
+            height: 100%;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-secondary);
+            transition: background 0.1s;
+        }
+        .win-btn svg { display: block; }
+        .win-btn:hover { background: var(--win-btn-hover); color: var(--text); }
+        .win-btn:active { background: var(--btn-active); }
+        .win-btn.win-btn-close:hover { background: var(--win-btn-close-hover); color: #fff; }
+        .win-btn.win-btn-close:active { background: #bf0f1d; }
+
+        /* ============================================================
+                   TOOLBAR
+                   ============================================================ */
+        .toolbar {
+            height: 36px;
+            background: var(--toolbar-bg);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            padding: 0 8px;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .chart-type-group {
+            display: flex;
+            gap: 1px;
+            padding: 2px;
+            background: var(--border-light);
+            border-radius: var(--radius-sm);
+        }
+        .chart-type-btn {
+            padding: 3px 10px;
+            border: none;
+            background: transparent;
+            border-radius: 2px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            font-family: var(--font);
+            color: var(--text-secondary);
+            transition: all 0.12s;
+            white-space: nowrap;
+        }
+        .chart-type-btn:hover { color: var(--text); background: var(--primary-light); }
+        .chart-type-btn.active {
+            background: var(--card-bg);
+            color: var(--primary);
+            font-weight: 600;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+        }
+        .chart-type-btn .dot {
+            display: inline-block;
+            width: 7px; height: 7px;
+            border-radius: 50%;
+            margin-right: 4px;
+            vertical-align: middle;
+            position: relative;
+            top: -1px;
+        }
+        .dot-line { background: #4f6ef7; }
+        .dot-bar { background: #f59e0b; }
+        .dot-hbar { background: #10b981; }
+        .dot-pie { background: #ef4444; }
+        .dot-doughnut { background: #8b5cf6; }
+        .dot-scatter { background: #06b6d4; }
+
+        .toolbar-sep {
+            width: 1px;
+            height: 20px;
+            background: var(--border);
+            margin: 0 4px;
+            flex-shrink: 0;
+        }
+
+        .toolbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 2px;
+            margin-left: auto;
+        }
+
+        .tool-btn {
+            width: 28px; height: 28px;
+            padding: 0;
+            border: none;
+            background: transparent;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-secondary);
+            transition: all 0.12s;
+            position: relative;
+        }
+        .tool-btn:hover { background: var(--btn-hover); color: var(--text); }
+        .tool-btn:active { transform: scale(0.92); }
+        .tool-btn:disabled { opacity: 0.3; cursor: default; transform: none !important; background: transparent !important; }
+
+        /* ============================================================
+                   MAIN LAYOUT
+                   ============================================================ */
+        .app-body {
+            display: flex;
+            height: calc(100vh - 68px);
+            padding: 6px;
+            gap: 6px;
+            background: var(--bg);
+        }
+
+        /* ============================================================
+                   DATA PANEL
+                   ============================================================ */
+        .data-panel {
+            flex: 0 0 420px;
+            min-width: 300px;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .panel-header {
+            height: 36px;
+            min-height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 10px;
+            border-bottom: 1px solid var(--border-light);
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .panel-header .panel-title {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+        .panel-header .panel-title svg { opacity: 0.55; }
+        .panel-actions {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .tb-btn {
+            padding: 3px 8px;
+            border: none;
+            background: transparent;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-size: 0.72rem;
+            font-weight: 500;
+            font-family: var(--font);
+            color: var(--text-secondary);
+            transition: all 0.12s;
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            white-space: nowrap;
+        }
+        .tb-btn:hover { background: var(--btn-hover); color: var(--text); }
+        .tb-btn:active { transform: scale(0.95); }
+        .tb-btn svg { flex-shrink: 0; }
+
+        .tb-btn.primary {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        .tb-btn.primary:hover { background: var(--primary-light); }
+
+        .tb-sep {
+            width: 1px;
+            height: 16px;
+            background: var(--border-light);
+            margin: 0 2px;
+        }
+
+        /* ============================================================
+                   TABLE
+                   ============================================================ */
+        .table-wrapper {
+            flex: 1;
+            overflow: auto;
+            position: relative;
+        }
+        .table-wrapper::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        .table-wrapper::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .table-wrapper::-webkit-scrollbar-thumb {
+            background: var(--scrollbar-thumb);
+            border-radius: 4px;
+            border: 2px solid transparent;
+            background-clip: content-box;
+        }
+        .table-wrapper::-webkit-scrollbar-thumb:hover {
+            background: var(--scrollbar-thumb-hover);
+            background-clip: content-box;
+        }
+
+        .table-wrapper table {
+            border-collapse: collapse;
+            width: 100%;
+            font-size: 0.82rem;
+        }
+        .table-wrapper thead th {
+            background: var(--table-header-bg);
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-align: center;
+            padding: 4px 2px;
+            border: 1px solid var(--table-border);
+            font-size: 0.75rem;
+            min-width: 72px;
+        }
+        .table-wrapper thead th:not(:last-child) {
+            border-right: 1px solid var(--border-light);
+        }
+        .table-wrapper tbody td {
+            padding: 1px;
+            border: 1px solid var(--table-cell-border);
+            text-align: center;
+        }
+        .table-wrapper tbody tr:hover td { background: var(--table-row-hover); }
+        .table-wrapper tbody tr td:first-child {
+            background: var(--table-first-col-bg);
+            font-weight: 500;
+            font-size: 0.78rem;
+        }
+        .cell-input {
+            width: 100%;
+            border: none;
+            background: transparent;
+            text-align: center;
+            padding: 5px 6px;
+            font-size: 0.82rem;
+            font-family: var(--font-mono);
+            color: var(--text);
+            outline: none;
+            border-bottom: 1.5px solid transparent;
+            transition: all 0.12s;
+            min-width: 60px;
+            user-select: text;
+        }
+        .cell-input:focus {
+            background: var(--cell-focus-bg);
+            border-bottom-color: var(--cell-focus-border);
+        }
+        .cell-input.header-input {
+            font-weight: 600;
+            font-family: var(--font);
+            font-size: 0.75rem;
+            color: var(--text);
+        }
+        .cell-input.label-input {
+            font-weight: 500;
+            text-align: left;
+            font-family: var(--font);
+            color: var(--text-secondary);
+        }
+        .table-wrapper thead th:first-child .cell-input {
+            text-align: center;
+            font-style: italic;
+            color: var(--text-tertiary);
+            font-weight: 400;
+        }
+
+        /* 拖放覆盖 */
+        .drop-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 95, 184, 0.04);
+            border: 2px dashed var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s;
+            font-weight: 600;
+            color: var(--primary);
+            font-size: 0.9rem;
+            gap: 8px;
+        }
+        .drop-overlay.visible { opacity: 1; }
+
+        /* ============================================================
+                   CHART PANEL
+                   ============================================================ */
+        /* ============================================================
+                   SPLITTER
+                   ============================================================ */
+        .splitter {
+            width: 4px;
+            flex-shrink: 0;
+            cursor: col-resize;
+            position: relative;
+            z-index: 10;
+            background: transparent;
+            transition: background 0.15s;
+            margin: 0 -1px;
+        }
+        .splitter::after {
+            content: '';
+            position: absolute;
+            left: 1px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: transparent;
+            border-radius: 1px;
+            transition: background 0.15s;
+        }
+        .splitter:hover::after,
+        .splitter.active::after {
+            background: var(--primary);
+            opacity: 0.5;
+        }
+        .splitter.active::after {
+            opacity: 0.7;
+        }
+
+        .chart-panel {
+            flex: 1;
+            min-width: 200px;
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .chart-canvas-wrap {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            position: relative;
+            min-height: 0;
+        }
+        .chart-canvas-wrap canvas {
+            max-width: 100%;
+            max-height: 100%;
+        }
+        .no-data-hint {
+            position: absolute;
+            color: var(--text-tertiary);
+            font-size: 0.95rem;
+            font-weight: 500;
+            pointer-events: none;
+            text-align: center;
+        }
+
+        /* ============================================================
+                   STATUS BAR
+                   ============================================================ */
+        .panel-status {
+            height: 26px;
+            min-height: 26px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 10px;
+            border-top: 1px solid var(--border-light);
+            background: var(--status-bg);
+            font-size: 0.7rem;
+            color: var(--text-tertiary);
+            flex-shrink: 0;
+            gap: 8px;
+        }
+        .panel-status .stats { display: flex; align-items: center; gap: 8px; }
+        .panel-status .stats .s-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 2px;
+        }
+        .panel-status .stats .s-label { color: var(--text-tertiary); }
+        .panel-status .stats .s-value {
+            color: var(--text-secondary);
+            font-weight: 600;
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
+        }
+        .panel-status .hint { color: var(--text-tertiary); font-size: 0.68rem; }
+
+        /* ============================================================
+                   TOAST
+                   ============================================================ */
+        .toast {
+            position: fixed;
+            bottom: 28px;
+            left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: var(--toast-bg);
+            color: var(--toast-text);
+            padding: 7px 20px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            z-index: 999;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+            white-space: nowrap;
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+
+        /* ============================================================
+                   RIPPLE
+                   ============================================================ */
+        .ripple {
+            position: absolute;
+            border-radius: 50%;
+            background: rgba(0, 95, 184, 0.2);
+            transform: scale(0);
+            animation: ripple-anim 0.5s ease-out forwards;
+            pointer-events: none;
+        }
+        @keyframes ripple-anim {
+            to { transform: scale(3); opacity: 0; }
+        }
+
+        /* ============================================================
+                   CHART JS OVERRIDES
+                   ============================================================ */
+        canvas { outline: none; }
+    </style>
+</head>
+<body>
+
+    <!-- ==================== TITLE BAR ==================== -->
+    <header class="title-bar">
+        <div class="title-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="12" width="4" height="9" rx="1"/>
+                <rect x="10" y="7" width="4" height="14" rx="1"/>
+                <rect x="17" y="3" width="4" height="18" rx="1"/>
+            </svg>
+            数据可视化工具
+        </div>
+        <div class="window-controls" id="windowControls">
+            <button class="win-btn" id="winMinimize" title="最小化">
+                <svg width="12" height="12" viewBox="0 0 12 12"><rect y="5" width="12" height="1.2" fill="currentColor"/></svg>
+            </button>
+            <button class="win-btn" id="winMaximize" title="最大化">
+                <svg id="maxIcon" width="12" height="12" viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" stroke="currentColor" fill="none" stroke-width="1.1"/></svg>
+            </button>
+            <button class="win-btn win-btn-close" id="winClose" title="关闭">
+                <svg width="12" height="12" viewBox="0 0 12 12"><line x1="1" y1="1" x2="11" y2="11" stroke="currentColor" stroke-width="1.1"/><line x1="11" y1="1" x2="1" y2="11" stroke="currentColor" stroke-width="1.1"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- ==================== TOOLBAR ==================== -->
+    <div class="toolbar">
+        <div class="chart-type-group" id="chartTypeGroup">
+            <button class="chart-type-btn active" data-chart-type="line"><span class="dot dot-line"></span>折线图</button>
+            <button class="chart-type-btn" data-chart-type="bar"><span class="dot dot-bar"></span>柱状图</button>
+            <button class="chart-type-btn" data-chart-type="horizontalBar"><span class="dot dot-hbar"></span>条形图</button>
+            <button class="chart-type-btn" data-chart-type="pie"><span class="dot dot-pie"></span>饼状图</button>
+            <button class="chart-type-btn" data-chart-type="doughnut"><span class="dot dot-doughnut"></span>环形图</button>
+            <button class="chart-type-btn" data-chart-type="scatter"><span class="dot dot-scatter"></span>散点图</button>
+        </div>
+
+        <div class="toolbar-sep"></div>
+
+        <div class="toolbar-actions">
+            <button class="tool-btn" id="btnUndo" title="撤销 (Ctrl+Z)" disabled>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+                </svg>
+            </button>
+            <button class="tool-btn" id="btnRedo" title="重做 (Ctrl+Shift+Z)" disabled>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.13-9.36L23 10"/>
+                </svg>
+            </button>
+            <div class="toolbar-sep"></div>
+            <button class="tool-btn" id="themeToggle" title="切换深色模式 (Ctrl+Shift+I)">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+                    <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+                    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                    <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+                    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN BODY ==================== -->
+    <div class="app-body">
+
+        <!-- 数据面板 -->
+        <div class="data-panel" id="dataPanel">
+            <div class="panel-header">
+                <span class="panel-title">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="3" x2="9" y2="21"/>
+                    </svg>
+                    数据表格
+                </span>
+                <div class="panel-actions">
+                    <button class="tb-btn" id="btnAddRow" title="添加一行">＋ 行</button>
+                    <button class="tb-btn" id="btnDelRow" title="删除最后一行">－ 行</button>
+                    <button class="tb-btn" id="btnAddCol" title="添加一列">＋ 列</button>
+                    <button class="tb-btn" id="btnDelCol" title="删除最后一列">－ 列</button>
+                    <span class="tb-sep"></span>
+                    <button class="tb-btn primary" id="btnImport" title="导入CSV/Excel文件">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        导入
+                    </button>
+                    <button class="tb-btn" id="btnReset" title="恢复默认数据">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="table-wrapper" id="tableWrapper">
+                <div class="drop-overlay" id="dropOverlay">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    释放文件以导入数据
+                </div>
+                <table id="dataTable">
+                    <thead></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+            <div class="panel-status">
+                <span class="stats" id="statusInfo">
+                    <span class="s-item"><span class="s-label">行</span> <span class="s-value">6</span></span>
+                    <span class="s-item"><span class="s-label">列</span> <span class="s-value">4</span></span>
+                </span>
+                <span class="hint">编辑单元格 · 拖放导入</span>
+            </div>
+        </div>
+
+        <!-- 可拖拽分隔条 -->
+        <div class="splitter" id="panelSplitter"></div>
+
+        <!-- 图表面板 -->
+        <div class="chart-panel" id="chartPanel">
+            <div class="panel-header">
+                <span class="panel-title" id="chartTitleDisplay">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="4" y1="20" x2="4" y2="14"/><line x1="9" y1="20" x2="9" y2="8"/><line x1="14" y1="20" x2="14" y2="11"/><line x1="19" y1="20" x2="19" y2="5"/>
+                    </svg>
+                    折线图
+                </span>
+                <div class="panel-actions">
+                    <button class="tb-btn" id="btnExportImage" title="导出为PNG">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+                        </svg>
+                        导出
+                    </button>
+                </div>
+            </div>
+            <div class="chart-canvas-wrap" id="chartCanvasWrap">
+                <canvas id="chartCanvas"></canvas>
+                <span class="no-data-hint" id="noDataHint">请添加数据或导入文件</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 文件输入 -->
+    <input type="file" id="fileInput" accept=".csv,.xlsx,.xls,.txt" style="display:none;">
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <script>
+        // ========== SVG Icons ==========
+        var ICONS = {
+            sun: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>',
+            moon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+            max: '<svg width="12" height="12" viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" stroke="currentColor" fill="none" stroke-width="1.1"/></svg>',
+            restore: '<svg width="12" height="12" viewBox="0 0 12 12"><rect x="2" y="0.5" width="8.5" height="8.5" stroke="currentColor" fill="var(--card-bg)" stroke-width="0.9"/><rect x="1" y="2" width="8.5" height="8.5" stroke="currentColor" fill="none" stroke-width="0.9"/></svg>',
+        };
+
+        // ========== Ripple ==========
+        function addRipple(btn) {
+            btn.addEventListener('click', function(e) {
+                var r = btn.getBoundingClientRect();
+                var rip = document.createElement('span');
+                rip.className = 'ripple';
+                var s = Math.max(r.width, r.height);
+                rip.style.width = rip.style.height = s + 'px';
+                rip.style.left = (e.clientX - r.left - s/2) + 'px';
+                rip.style.top = (e.clientY - r.top - s/2) + 'px';
+                btn.appendChild(rip);
+                setTimeout(function() { rip.remove(); }, 500);
+            });
+        }
+
+        (function() {
+            // ==================== DOM refs ====================
+            var chartTypeGroup = document.getElementById('chartTypeGroup');
+            var chartTypeBtns = chartTypeGroup.querySelectorAll('.chart-type-btn');
+            var dataTable = document.getElementById('dataTable');
+            var tableWrapper = document.getElementById('tableWrapper');
+            var dropOverlay = document.getElementById('dropOverlay');
+            var chartCanvas = document.getElementById('chartCanvas');
+            var chartCanvasWrap = document.getElementById('chartCanvasWrap');
+            var noDataHint = document.getElementById('noDataHint');
+            var chartTitleDisplay = document.getElementById('chartTitleDisplay');
+            var statusInfo = document.getElementById('statusInfo');
+            var fileInput = document.getElementById('fileInput');
+            var toast = document.getElementById('toast');
+            var btnAddRow = document.getElementById('btnAddRow');
+            var btnDelRow = document.getElementById('btnDelRow');
+            var btnAddCol = document.getElementById('btnAddCol');
+            var btnDelCol = document.getElementById('btnDelCol');
+            var btnImport = document.getElementById('btnImport');
+            var btnReset = document.getElementById('btnReset');
+            var btnExportImage = document.getElementById('btnExportImage');
+            var btnUndo = document.getElementById('btnUndo');
+            var btnRedo = document.getElementById('btnRedo');
+            var themeToggle = document.getElementById('themeToggle');
+            var winMinimize = document.getElementById('winMinimize');
+            var winMaximize = document.getElementById('winMaximize');
+            var winClose = document.getElementById('winClose');
+
+            // ==================== State ====================
+            var currentChartType = 'line';
+            var chartInstance = null;
+            var tableData = [];
+            var MIN_ROWS = 2;
+            var MIN_COLS = 2;
+
+            // ==================== UndoManager ====================
+            function UndoManager() {
+                this.stack = [];
+                this.index = -1;
+                this.maxSize = 30;
+                this._busy = false;
+            }
+            UndoManager.prototype.save = function(data) {
+                if (this._busy) return;
+                this.stack = this.stack.slice(0, this.index + 1);
+                this.stack.push(JSON.parse(JSON.stringify(data)));
+                if (this.stack.length > this.maxSize) this.stack.shift();
+                this.index = this.stack.length - 1;
+                this._updateUI();
+            };
+            UndoManager.prototype.undo = function() {
+                if (this.index <= 0) return null;
+                this.index--;
+                this._busy = true;
+                var d = JSON.parse(JSON.stringify(this.stack[this.index]));
+                this._busy = false;
+                this._updateUI();
+                return d;
+            };
+            UndoManager.prototype.redo = function() {
+                if (this.index >= this.stack.length - 1) return null;
+                this.index++;
+                this._busy = true;
+                var d = JSON.parse(JSON.stringify(this.stack[this.index]));
+                this._busy = false;
+                this._updateUI();
+                return d;
+            };
+            UndoManager.prototype._updateUI = function() {
+                if (btnUndo) btnUndo.disabled = this.index <= 0;
+                if (btnRedo) btnRedo.disabled = this.index >= this.stack.length - 1;
+            };
+
+            var undoManager = new UndoManager();
+
+            // ==================== Colors ====================
+            var paletteColors = ['rgba(79,110,247,0.82)','rgba(245,158,11,0.82)','rgba(16,185,129,0.82)','rgba(239,68,68,0.82)','rgba(139,92,246,0.82)','rgba(6,182,212,0.82)','rgba(249,115,22,0.82)','rgba(236,72,153,0.82)','rgba(34,197,94,0.82)','rgba(168,85,247,0.82)'];
+            var paletteBorders = paletteColors.map(function(c) { return c.replace('0.82','1'); });
+            var paletteLight = paletteColors.map(function(c) { return c.replace('0.82','0.3'); });
+
+            function getDefaultData() {
+                return [['类别','产品A','产品B','产品C'],['一月','120','90','150'],['二月','135','100','140'],['三月','155','110','165'],['四月','140','125','155'],['五月','160','130','170']];
+            }
+            function initTableData() { tableData = getDefaultData().map(function(r) { return r.slice(); }); }
+
+            // ==================== Table rendering ====================
+            function renderTable() {
+                var thead = dataTable.querySelector('thead');
+                var tbody = dataTable.querySelector('tbody');
+                thead.innerHTML = '';
+                tbody.innerHTML = '';
+                if (!tableData.length) {
+                    var tr = document.createElement('tr');
+                    var td = document.createElement('td');
+                    td.colSpan = 3;
+                    td.style.textAlign = 'center';
+                    td.style.padding = '30px';
+                    td.style.color = 'var(--text-tertiary)';
+                    td.textContent = '点击 "+行" "+列" 添加数据，或导入文件';
+                    tr.appendChild(td);
+                    tbody.appendChild(tr);
+                    updateStatusBar();
+                    return;
+                }
+                var nr = tableData.length, nc = tableData[0] ? tableData[0].length : 1;
+                var hr = document.createElement('tr');
+                for (var c = 0; c < nc; c++) {
+                    var th = document.createElement('th');
+                    th.appendChild(createInput(0, c, 'header-input'));
+                    hr.appendChild(th);
+                }
+                thead.appendChild(hr);
+                for (var r = 1; r < nr; r++) {
+                    var tr2 = document.createElement('tr');
+                    for (var c2 = 0; c2 < nc; c2++) {
+                        var td2 = document.createElement('td');
+                        td2.appendChild(createInput(r, c2, c2 === 0 ? 'label-input' : ''));
+                        tr2.appendChild(td2);
+                    }
+                    tbody.appendChild(tr2);
+                }
+                updateStatusBar();
+            }
+
+            function createInput(row, col, cls) {
+                var inp = document.createElement('input');
+                inp.type = 'text';
+                inp.className = 'cell-input ' + (cls || '');
+                inp.value = (tableData[row] && tableData[row][col] !== undefined) ? tableData[row][col] : '';
+                inp.dataset.row = row;
+                inp.dataset.col = col;
+                inp.addEventListener('input', onInput);
+                inp.addEventListener('blur', onBlur);
+                inp.addEventListener('keydown', onKey);
+                return inp;
+            }
+
+            function onInput(e) {
+                var r = parseInt(e.target.dataset.row), c = parseInt(e.target.dataset.col);
+                if (!isNaN(r) && !isNaN(c)) { ensureSize(r+1, c+1); tableData[r][c] = e.target.value; scheduleChart(); }
+            }
+            function onBlur(e) {
+                var r = parseInt(e.target.dataset.row), c = parseInt(e.target.dataset.col);
+                if (!isNaN(r) && !isNaN(c)) {
+                    ensureSize(r+1, c+1);
+                    var old = tableData[r] && tableData[r][c];
+                    var val = e.target.value;
+                    if (old !== val) undoManager.save(tableData);
+                    tableData[r][c] = val;
+                    updateChart();
+                    updateStatusBar();
+                }
+            }
+            function onKey(e) {
+                if (e.key === 'Tab') { updateChart(); updateStatusBar(); }
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    var r = parseInt(e.target.dataset.row), c = parseInt(e.target.dataset.col);
+                    focusCell(r+1, c);
+                    updateChart();
+                    updateStatusBar();
+                }
+            }
+            function focusCell(r, c) {
+                var nr = tableData.length, nc = tableData[0] ? tableData[0].length : 1;
+                if (r >= nr) r = nr - 1; if (c >= nc) c = nc - 1;
+                if (r < 0) r = 0; if (c < 0) c = 0;
+                var inp = dataTable.querySelector('input[data-row="'+r+'"][data-col="'+c+'"]');
+                if (inp) { inp.focus(); inp.select(); }
+            }
+            function ensureSize(r, c) {
+                while (tableData.length < r) tableData.push([]);
+                var mc = Math.max(c, ...tableData.map(function(r2) { return r2.length; }));
+                for (var i = 0; i < tableData.length; i++) { while (tableData[i].length < mc) tableData[i].push(''); }
+            }
+            function normalizeData() {
+                if (!tableData.length) return;
+                var mc = Math.max.apply(null, tableData.map(function(r) { return r.length; }));
+                for (var i = 0; i < tableData.length; i++) { while (tableData[i].length < mc) tableData[i].push(''); }
+            }
+            function syncInputs() {
+                var inputs = dataTable.querySelectorAll('.cell-input');
+                inputs.forEach(function(inp) {
+                    var r = parseInt(inp.dataset.row), c = parseInt(inp.dataset.col);
+                    if (!isNaN(r) && !isNaN(c)) { ensureSize(r+1, c+1); tableData[r][c] = inp.value; }
+                });
+                normalizeData();
+            }
+
+            // ==================== Row / Col operations ====================
+            function addRow() {
+                syncInputs(); normalizeData();
+                undoManager.save(tableData);
+                var nc = tableData[0] ? tableData[0].length : MIN_COLS;
+                tableData.push(new Array(nc).fill(''));
+                renderTable(); updateChart();
+                toast('已添加一行 ✅');
+                setTimeout(function() { focusCell(tableData.length-1, 0); }, 50);
+            }
+            function delRow() {
+                syncInputs();
+                if (tableData.length <= MIN_ROWS) { toast('至少保留 '+MIN_ROWS+' 行 ⚠️'); return; }
+                undoManager.save(tableData);
+                tableData.pop(); normalizeData();
+                renderTable(); updateChart();
+                toast('已删除最后一行');
+            }
+            function addCol() {
+                syncInputs(); normalizeData();
+                undoManager.save(tableData);
+                for (var r = 0; r < tableData.length; r++) tableData[r].push('');
+                renderTable(); updateChart();
+                toast('已添加一列 ✅');
+                setTimeout(function() { focusCell(0, tableData[0].length-1); }, 50);
+            }
+            function delCol() {
+                syncInputs(); normalizeData();
+                var cc = tableData[0] ? tableData[0].length : 0;
+                if (cc <= MIN_COLS) { toast('至少保留 '+MIN_COLS+' 列 ⚠️'); return; }
+                undoManager.save(tableData);
+                for (var r = 0; r < tableData.length; r++) tableData[r].pop();
+                renderTable(); updateChart();
+                toast('已删除最后一列');
+            }
+            function resetData() {
+                undoManager.save(tableData);
+                tableData = getDefaultData().map(function(r) { return r.slice(); });
+                renderTable(); updateChart();
+                toast('已恢复默认数据 🔄');
+            }
+            function insertRowAt(idx) {
+                if (idx <= 0) idx = 1;
+                syncInputs(); normalizeData();
+                var nc = tableData[0] ? tableData[0].length : MIN_COLS;
+                undoManager.save(tableData);
+                tableData.splice(idx, 0, new Array(nc).fill(''));
+                renderTable(); updateChart();
+                toast('已插入行');
+                setTimeout(function() { focusCell(idx, 0); }, 50);
+            }
+            function delRowAt(idx) {
+                if (idx <= 0) { toast('不能删除表头行 ⚠️'); return; }
+                syncInputs();
+                if (tableData.length <= MIN_ROWS) { toast('至少保留 '+MIN_ROWS+' 行 ⚠️'); return; }
+                undoManager.save(tableData);
+                tableData.splice(idx, 1); normalizeData();
+                renderTable(); updateChart();
+                toast('已删除行');
+            }
+            function insertColAt(idx) {
+                syncInputs(); normalizeData();
+                undoManager.save(tableData);
+                for (var r = 0; r < tableData.length; r++) tableData[r].splice(idx, 0, '');
+                renderTable(); updateChart();
+                toast('已插入列');
+                setTimeout(function() { focusCell(0, idx); }, 50);
+            }
+            function delColAt(idx) {
+                syncInputs(); normalizeData();
+                var cc = tableData[0] ? tableData[0].length : 0;
+                if (cc <= MIN_COLS) { toast('至少保留 '+MIN_COLS+' 列 ⚠️'); return; }
+                undoManager.save(tableData);
+                for (var r = 0; r < tableData.length; r++) tableData[r].splice(idx, 1);
+                renderTable(); updateChart();
+                toast('已删除列');
+            }
+
+            // ==================== Status bar with stats ====================
+            function updateStatusBar() {
+                syncInputs(); normalizeData();
+                var nr = tableData.length, nc = tableData[0] ? tableData[0].length : 0;
+                var dc = Math.max(0, (nr-1)*(nc-1));
+                var vals = [];
+                for (var r = 1; r < nr; r++) {
+                    for (var c = 1; c < nc; c++) {
+                        var v = parseNum(tableData[r][c]);
+                        if (!isNaN(v)) vals.push(v);
+                    }
+                }
+                var h = '<span class="s-item"><span class="s-label">行</span> <span class="s-value">'+nr+'</span></span>' +
+                    '<span class="s-item"><span class="s-label">列</span> <span class="s-value">'+nc+'</span></span>' +
+                    '<span class="s-item"><span class="s-label">数据</span> <span class="s-value">'+dc+'</span></span>';
+                if (vals.length) {
+                    var sum = vals.reduce(function(a,b){return a+b;}, 0);
+                    var avg = sum/vals.length;
+                    var mx = Math.max.apply(null, vals);
+                    var mn = Math.min.apply(null, vals);
+                    h += '<span class="s-item"><span class="s-label">Σ</span> <span class="s-value">'+sum.toFixed(1)+'</span></span>' +
+                        '<span class="s-item"><span class="s-label">Avg</span> <span class="s-value">'+avg.toFixed(1)+'</span></span>' +
+                        '<span class="s-item"><span class="s-label">Max</span> <span class="s-value">'+mx+'</span></span>' +
+                        '<span class="s-item"><span class="s-label">Min</span> <span class="s-value">'+mn+'</span></span>';
+                }
+                statusInfo.innerHTML = h;
+            }
+
+            // ==================== Chart ====================
+            var chartTimer = null;
+            function scheduleChart() {
+                if (chartTimer) clearTimeout(chartTimer);
+                chartTimer = setTimeout(function() { updateChart(); updateStatusBar(); }, 300);
+            }
+            function updateChart() {
+                if (chartTimer) clearTimeout(chartTimer);
+                syncInputs(); normalizeData();
+                renderChart();
+                updateStatusBar();
+            }
+            function parseNum(v) {
+                if (v === null || v === undefined || v === '') return NaN;
+                var s = String(v).trim();
+                if (s === '' || s === '-' || s === '—') return NaN;
+                var n = parseFloat(s.replace(/,/g,'').replace(/，/g,''));
+                return isNaN(n) ? NaN : n;
+            }
+            function getChartData() {
+                if (tableData.length < 2) return null;
+                normalizeData();
+                var nr = tableData.length, nc = tableData[0] ? tableData[0].length : 1;
+                if (nr < 2 || nc < 2) return null;
+                var labels = [];
+                for (var r = 1; r < nr; r++) labels.push(tableData[r][0] || '行'+r);
+                var seriesNames = [];
+                for (var c = 1; c < nc; c++) seriesNames.push(tableData[0][c] || '系列'+c);
+                var allData = [];
+                for (var c2 = 1; c2 < nc; c2++) {
+                    var sd = [];
+                    for (var r2 = 1; r2 < nr; r2++) sd.push(parseNum(tableData[r2][c2]));
+                    allData.push(sd);
+                }
+                return { labels: labels, seriesNames: seriesNames, allSeriesData: allData };
+            }
+            function hasData(d) {
+                if (!d) return false;
+                for (var i = 0; i < d.allSeriesData.length; i++)
+                    for (var j = 0; j < d.allSeriesData[i].length; j++)
+                        if (!isNaN(d.allSeriesData[i][j])) return true;
+                return false;
+            }
+
+            function renderChart() {
+                if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+                var cd = getChartData();
+                if (!cd || !hasData(cd)) {
+                    noDataHint.style.display = 'block';
+                    chartCanvas.style.display = 'none';
+                    return;
+                }
+                noDataHint.style.display = 'none';
+                chartCanvas.style.display = 'block';
+                var ctx = chartCanvas.getContext('2d');
+                var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+                var gridColor = isDark ? '#3a3a3a' : '#e8e8e8';
+                var cfg;
+
+                if (currentChartType === 'pie' || currentChartType === 'doughnut') {
+                    var pdata = cd.allSeriesData[0] || [];
+                    var valid = cd.labels.map(function(l,i){return {label:l,value:pdata[i]};}).filter(function(p){return !isNaN(p.value)&&p.value!==null;});
+                    if (!valid.length) { noDataHint.style.display='block'; chartCanvas.style.display='none'; return; }
+                    cfg = {
+                        type: currentChartType,
+                        data: { labels: valid.map(function(p){return p.label;}), datasets: [{data: valid.map(function(p){return p.value;}), backgroundColor: valid.map(function(_,i){return paletteColors[i%paletteColors.length];}), borderColor: valid.map(function(_,i){return paletteBorders[i%paletteBorders.length];}), borderWidth: 2}]},
+                        options: { responsive:true, maintainAspectRatio:true, plugins: { legend: { position:'bottom', labels: { padding:14, usePointStyle:true, pointStyleWidth:8, font:{size:12} } }, tooltip: { callbacks: { label: function(c) { var t = c.dataset.data.reduce(function(a,b){return a+b;},0); var p = t>0?Math.round(c.raw/t*1000)/10:0; return ' '+c.label+': '+c.raw+' ('+p+'%)'; } } } } }
+                    };
+                } else if (currentChartType === 'scatter') {
+                    var sds = [];
+                    var xd = cd.allSeriesData[0]||[];
+                    for (var si=1;si<cd.allSeriesData.length;si++) {
+                        var pts = [];
+                        for (var pi=0;pi<Math.min(xd.length,cd.allSeriesData[si].length);pi++) {
+                            if (!isNaN(xd[pi])&&!isNaN(cd.allSeriesData[si][pi])) pts.push({x:xd[pi],y:cd.allSeriesData[si][pi]});
+                        }
+                        if (pts.length) sds.push({label:cd.seriesNames[si]||'系列'+(si+1), data:pts, backgroundColor:paletteColors[(si-1)%paletteColors.length], borderColor:paletteBorders[(si-1)%paletteBorders.length], pointRadius:6, pointHoverRadius:9, borderWidth:0});
+                    }
+                    if (!sds.length && cd.allSeriesData.length===1) {
+                        var yd=cd.allSeriesData[0], pts2=[];
+                        for (var qi=0;qi<yd.length;qi++) { if(!isNaN(yd[qi])) pts2.push({x:qi+1,y:yd[qi]}); }
+                        if (pts2.length) sds.push({label:cd.seriesNames[0]||'数据',data:pts2,backgroundColor:paletteColors[0],borderColor:paletteBorders[0],pointRadius:6,pointHoverRadius:9,borderWidth:0});
+                    }
+                    if (!sds.length) { noDataHint.style.display='block'; chartCanvas.style.display='none'; return; }
+                    cfg = {
+                        type:'scatter', data:{datasets:sds},
+                        options: { responsive:true, maintainAspectRatio:true, plugins:{legend:{position:'bottom',labels:{usePointStyle:true,pointStyleWidth:8,font:{size:12},padding:14}},tooltip:{callbacks:{label:function(c){return' '+c.dataset.label+': ('+c.raw.x+', '+c.raw.y+')';}}}}, scales:{x:{type:'linear',title:{display:true,text:cd.seriesNames[0]||'X',font:{weight:'600'}},grid:{color:gridColor}},y:{type:'linear',title:{display:true,text:(cd.seriesNames.length>1?cd.seriesNames[1]:'Y')||'Y',font:{weight:'600'}},grid:{color:gridColor}}} }
+                    };
+                } else {
+                    var isH = currentChartType === 'horizontalBar';
+                    var ct = isH ? 'bar' : currentChartType;
+                    var ds = cd.allSeriesData.map(function(sd, idx) {
+                        return { label: cd.seriesNames[idx]||'系列'+(idx+1), data: sd.map(function(v){return isNaN(v)?null:v;}), backgroundColor: isH ? paletteColors[idx%paletteColors.length] : (ct==='line'?paletteLight[idx%paletteLight.length]:paletteColors[idx%paletteColors.length]), borderColor: paletteBorders[idx%paletteBorders.length], borderWidth: ct==='line'?2.5:1, tension: ct==='line'?0.3:undefined, fill: false, pointRadius: ct==='line'?5:undefined, pointHoverRadius: ct==='line'?8:undefined, pointBackgroundColor: ct==='line'?paletteBorders[idx%paletteBorders.length]:undefined, borderRadius: ct==='bar'&&!isH?4:undefined, borderSkipped: false, spanGaps: ct==='line' };
+                    });
+                    cfg = {
+                        type: ct, data: { labels: cd.labels, datasets: ds },
+                        options: { responsive:true, maintainAspectRatio:true, indexAxis: isH ? 'y' : 'x', plugins: { legend: { position:'bottom', labels: { usePointStyle:true, pointStyleWidth:8, font:{size:12}, padding:14 } }, tooltip: { callbacks: { label: function(c) { var v=c.raw; if(v===null||v===undefined) return ' '+c.dataset.label+': 无数据'; return ' '+c.dataset.label+': '+v; } } } }, scales: { x: { grid:{color:gridColor}, title:{ display:!isH, text:isH?'数值':(tableData[0]&&tableData[0][0]||'类别'), font:{weight:'600'} } }, y: { grid:{color:gridColor}, title:{ display:isH, text:isH?(tableData[0]&&tableData[0][0]||'类别'):'数值', font:{weight:'600'} }, beginAtZero: true } }, interaction: { mode:'index', intersect:false } }
+                    };
+                }
+                try { chartInstance = new Chart(ctx, cfg); } catch(e) { console.error(e); noDataHint.style.display='block'; noDataHint.textContent='数据格式错误'; chartCanvas.style.display='none'; }
+            }
+
+            // ==================== Chart type switching ====================
+            function setChartType(type) {
+                currentChartType = type;
+                chartTypeBtns.forEach(function(b){b.classList.remove('active');if(b.dataset.chartType===type)b.classList.add('active');});
+                var names = {line:'折线图',bar:'柱状图',horizontalBar:'条形图',pie:'饼状图',doughnut:'环形图',scatter:'散点图'};
+                var svg = chartTitleDisplay.querySelector('svg');
+                var svgHtml = svg ? svg.outerHTML : '';
+                chartTitleDisplay.innerHTML = svgHtml + ' ' + (names[type]||'图表');
+                updateChart();
+            }
+
+            // ==================== File import ====================
+            function importFile(file) {
+                if (!file) return;
+                var ext = file.name.split('.').pop().toLowerCase();
+                var reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        var data;
+                        if (ext==='csv'||ext==='txt') { var wb=XLSX.read(e.target.result,{type:'string',raw:true}); data=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:true}); }
+                        else if (ext==='xlsx'||ext==='xls') { var wb2=XLSX.read(e.target.result,{type:'array',raw:true}); data=XLSX.utils.sheet_to_json(wb2.Sheets[wb2.SheetNames[0]],{header:1,defval:'',raw:true}); }
+                        else { toast('不支持的文件格式 ⚠️'); return; }
+                        if (!data||!data.length) { toast('文件为空 ⚠️'); return; }
+                        var cleaned = data.map(function(row){return (Array.isArray(row)?row:[row]).map(function(cell){return(cell===null||cell===undefined)?'':String(cell);});});
+                        while (cleaned.length<MIN_ROWS) cleaned.push(new Array(Math.max(MIN_COLS,cleaned[0]?.length||MIN_COLS)).fill(''));
+                        var mc = Math.max(MIN_COLS, ...cleaned.map(function(r){return r.length;}));
+                        for (var r=0;r<cleaned.length;r++) { while(cleaned[r].length<mc) cleaned[r].push(''); }
+                        undoManager.save(tableData);
+                        tableData = cleaned;
+                        renderTable(); updateChart();
+                        toast('已导入: '+file.name+' ('+tableData.length+'行×'+mc+'列) ✅');
+                    } catch(err) { console.error(err); toast('文件解析失败 ⚠️'); }
+                };
+                reader[ext==='csv'||ext==='txt'?'readAsText':'readAsArrayBuffer'](file);
+            }
+            function handleFileSelect(e) { var f=e.target.files[0]; if(f) importFile(f); fileInput.value=''; }
+
+            // ==================== Drag & drop ====================
+            function setupDragDrop() {
+                tableWrapper.addEventListener('dragover',function(e){e.preventDefault();e.stopPropagation();dropOverlay.classList.add('visible');});
+                tableWrapper.addEventListener('dragleave',function(e){e.preventDefault();e.stopPropagation();if(!tableWrapper.contains(e.relatedTarget))dropOverlay.classList.remove('visible');});
+                tableWrapper.addEventListener('drop',function(e){e.preventDefault();e.stopPropagation();dropOverlay.classList.remove('visible');if(e.dataTransfer.files.length)importFile(e.dataTransfer.files[0]);});
+                document.addEventListener('dragover',function(e){if(!tableWrapper.contains(e.target))e.preventDefault();});
+                document.addEventListener('drop',function(e){if(!tableWrapper.contains(e.target)){e.preventDefault();if(e.dataTransfer.files.length)importFile(e.dataTransfer.files[0]);}});
+            }
+
+            // ==================== Export ====================
+            function exportChartImage() {
+                if (!chartInstance) { toast('没有可导出的图表 ⚠️'); return; }
+                if (window.electronAPI) {
+                    window.electronAPI.exportImage(chartCanvas.toDataURL('image/png',1.0)).then(function(r){if(r&&r.success)toast('图表已导出 ✅');});
+                } else {
+                    var a=document.createElement('a');
+                    a.download='图表_'+currentChartType+'_'+new Date().toISOString().slice(0,10)+'.png';
+                    a.href=chartCanvas.toDataURL('image/png',1.0);
+                    a.click();
+                    toast('图表已导出 📸');
+                }
+            }
+
+            // ==================== Project file ops ====================
+            function saveProjectFile() {
+                if (!window.electronAPI) { toast('保存项目仅支持桌面应用 ⚠️'); return; }
+                syncInputs(); normalizeData();
+                window.electronAPI.saveProject({version:2,chartType:currentChartType,theme:document.documentElement.getAttribute('data-theme')||'light',data:tableData}).then(function(r){if(r&&r.success)toast('项目已保存 ✅');});
+            }
+            function openProjectFile() {
+                if (!window.electronAPI) { toast('打开项目仅支持桌面应用 ⚠️'); return; }
+                window.electronAPI.openProject().then(function(r){if(r&&r.success&&r.data){var d=r.data;if(d.data&&Array.isArray(d.data)){tableData=d.data.map(function(r2){return[].concat(r2);});if(d.chartType)setChartType(d.chartType);if(d.theme)setTheme(d.theme);renderTable();updateChart();toast('已打开项目 ✅');}}});
+            }
+
+            // ==================== Theme ====================
+            function getTheme() {
+                var s=localStorage.getItem('theme');
+                if(s==='dark'||s==='light') return s;
+                return window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';
+            }
+            function setTheme(t) {
+                document.documentElement.setAttribute('data-theme',t);
+                localStorage.setItem('theme',t);
+                if(themeToggle) { themeToggle.innerHTML=t==='dark'?ICONS.moon:ICONS.sun; themeToggle.setAttribute('aria-label',t==='dark'?'切换亮色模式':'切换深色模式'); }
+                // Chart needs re-render for new grid colors
+                if (chartInstance) updateChart();
+            }
+            function toggleTheme2() {
+                var cur=document.documentElement.getAttribute('data-theme')||'light';
+                setTheme(cur==='dark'?'light':'dark');
+            }
+            function syncThemeIcon() {
+                var t=document.documentElement.getAttribute('data-theme')||'light';
+                if(themeToggle){themeToggle.innerHTML=t==='dark'?ICONS.moon:ICONS.sun;}
+            }
+
+            // ==================== Splitter / Resizable panels ====================
+            var panelWidthKey = 'panel-width';
+
+            function setupPanelSplitter() {
+                var splitter = document.getElementById('panelSplitter');
+                var dataPanel = document.querySelector('.data-panel');
+                if (!splitter || !dataPanel) return;
+
+                // Restore saved width
+                var saved = localStorage.getItem(panelWidthKey);
+                if (saved) {
+                    var w = parseInt(saved, 10);
+                    if (w > 200 && w < window.innerWidth - 300) {
+                        dataPanel.style.flex = '0 0 ' + w + 'px';
+                    }
+                }
+
+                var isDragging = false;
+                var startX, startWidth;
+
+                splitter.addEventListener('mousedown', function(e) {
+                    isDragging = true;
+                    startX = e.clientX;
+                    startWidth = dataPanel.getBoundingClientRect().width;
+                    splitter.classList.add('active');
+                    document.body.style.cursor = 'col-resize';
+                    document.body.style.userSelect = 'none';
+                    e.preventDefault();
+                });
+
+                document.addEventListener('mousemove', function(e) {
+                    if (!isDragging) return;
+                    var dx = e.clientX - startX;
+                    var newWidth = startWidth + dx;
+                    var minW = 260;
+                    var maxW = window.innerWidth - 320;
+                    newWidth = Math.max(minW, Math.min(maxW, newWidth));
+                    dataPanel.style.flex = '0 0 ' + newWidth + 'px';
+                });
+
+                document.addEventListener('mouseup', function() {
+                    if (!isDragging) return;
+                    isDragging = false;
+                    splitter.classList.remove('active');
+                    document.body.style.cursor = '';
+                    document.body.style.userSelect = '';
+
+                    // Persist width
+                    var rect = dataPanel.getBoundingClientRect();
+                    localStorage.setItem(panelWidthKey, Math.round(rect.width));
+                });
+            }
+            function setupWindowControls() {
+                if (!window.electronAPI) { winMinimize.style.display='none'; winMaximize.style.display='none'; winClose.style.display='none'; return; }
+                winMinimize.addEventListener('click', function() { window.electronAPI.minimize(); });
+                winMaximize.addEventListener('click', function() { window.electronAPI.maximize(); });
+                winClose.addEventListener('click', function() { window.electronAPI.close(); });
+
+                window.electronAPI.onMaximizeChange(function(maxed) {
+                    var icon = document.getElementById('maxIcon');
+                    if (icon) icon.outerHTML = maxed ? ICONS.restore : ICONS.max;
+                    winMaximize.title = maxed ? '还原' : '最大化';
+                });
+
+                // Double-click title bar to maximize
+                document.querySelector('.title-bar').addEventListener('dblclick', function(e) {
+                    if (!e.target.closest('.window-controls')) window.electronAPI.maximize();
+                });
+
+                // Right-click title bar for system menu
+                document.querySelector('.title-bar').addEventListener('contextmenu', function(e) {
+                    if (!e.target.closest('.window-controls')) window.electronAPI.showWindowMenu();
+                });
+            }
+
+            // ==================== Context menu ====================
+            function setupContextMenu() {
+                tableWrapper.addEventListener('contextmenu', function(e) {
+                    var inp = e.target.closest('.cell-input');
+                    if (!inp) return;
+                    e.preventDefault();
+                    if (window.electronAPI) {
+                        window.electronAPI.showContextMenu({ row: parseInt(inp.dataset.row), col: parseInt(inp.dataset.col), numRows: tableData.length, numCols: tableData[0]?tableData[0].length:0 });
+                    }
+                });
+            }
+
+            // ==================== Toast ====================
+            var toastTimer = null;
+            function toast(msg) {
+                if (toastTimer) clearTimeout(toastTimer);
+                toast.textContent = msg;
+                toast.classList.add('show');
+                toastTimer = setTimeout(function() { toast.classList.remove('show'); toastTimer=null; }, 1800);
+            }
+
+            // ==================== Events ====================
+            btnAddRow.addEventListener('click', addRow);
+            btnDelRow.addEventListener('click', delRow);
+            btnAddCol.addEventListener('click', addCol);
+            btnDelCol.addEventListener('click', delCol);
+            btnReset.addEventListener('click', resetData);
+            btnImport.addEventListener('click', function() { fileInput.click(); });
+            btnExportImage.addEventListener('click', exportChartImage);
+            fileInput.addEventListener('change', handleFileSelect);
+
+            btnUndo.addEventListener('click', function() {
+                var d=undoManager.undo(); if(d){tableData=d;renderTable();updateChart();toast('已撤消 ↩');}
+            });
+            btnRedo.addEventListener('click', function() {
+                var d=undoManager.redo(); if(d){tableData=d;renderTable();updateChart();toast('已重做 ↪');}
+            });
+            themeToggle.addEventListener('click', toggleTheme2);
+
+            chartTypeBtns.forEach(function(b){b.addEventListener('click',function(){var t=this.dataset.chartType;if(t)setChartType(t);});});
+
+            // Ripple
+            document.querySelectorAll('.tb-btn, .tool-btn, .chart-type-btn').forEach(function(el){addRipple(el);});
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', function(e) {
+                var ctrl = e.ctrlKey || e.metaKey;
+                if (ctrl && !e.shiftKey && e.key==='s') { e.preventDefault(); if(window.electronAPI) saveProjectFile(); else exportChartImage(); }
+                if (ctrl && e.shiftKey && e.key==='s') { e.preventDefault(); saveProjectFile(); }
+                if (ctrl && !e.shiftKey && e.key==='o') { e.preventDefault(); openProjectFile(); }
+                if (ctrl && !e.shiftKey && e.key==='z') { e.preventDefault(); var d=undoManager.undo(); if(d){tableData=d;renderTable();updateChart();} }
+                if (ctrl && e.shiftKey && e.key==='z') { e.preventDefault(); var d2=undoManager.redo(); if(d2){tableData=d2;renderTable();updateChart();} }
+                if (ctrl && e.shiftKey && (e.key==='I'||e.key==='i')) { e.preventDefault(); toggleTheme2(); }
+                if (ctrl && !e.shiftKey && e.key>='1' && e.key<='6') { e.preventDefault(); setChartType(['line','bar','horizontalBar','pie','doughnut','scatter'][parseInt(e.key)-1]); }
+            });
+
+            // Resize
+            var resizeTimer2;
+            window.addEventListener('resize', function() {
+                if(resizeTimer2) clearTimeout(resizeTimer2);
+                resizeTimer2=setTimeout(function(){if(chartInstance)chartInstance.resize();},150);
+            });
+
+            // System theme change
+            window.matchMedia('(prefers-color-scheme:dark)').addEventListener('change', function(e) {
+                if (!localStorage.getItem('theme')) setTheme(e.matches?'dark':'light');
+            });
+
+            // ==================== Electron integration ====================
+            if (window.electronAPI) {
+                window.electronAPI.onMenuAction(function(action, data) {
+                    switch(action) {
+                        case 'newProject': resetData(); break;
+                        case 'openProject': openProjectFile(); break;
+                        case 'saveProject': saveProjectFile(); break;
+                        case 'saveProjectAs': saveProjectFile(); break;
+                        case 'importFile': fileInput.click(); break;
+                        case 'exportImage': exportChartImage(); break;
+                        case 'undo': var d=undoManager.undo(); if(d){tableData=d;renderTable();updateChart();} break;
+                        case 'redo': var d2=undoManager.redo(); if(d2){tableData=d2;renderTable();updateChart();} break;
+                        case 'addRow': addRow(); break;
+                        case 'addCol': addCol(); break;
+                        case 'resetData': resetData(); break;
+                        case 'toggleTheme': toggleTheme2(); break;
+                        case 'setChartType': setChartType(data); break;
+                    }
+                });
+                window.electronAPI.onContextMenuAction(function(action, params) {
+                    switch(action) {
+                        case 'insertRowAbove': insertRowAt(params.row); break;
+                        case 'insertRowBelow': insertRowAt(params.row+1); break;
+                        case 'deleteRow': delRowAt(params.row); break;
+                        case 'insertColLeft': insertColAt(params.col); break;
+                        case 'insertColRight': insertColAt(params.col+1); break;
+                        case 'deleteCol': delColAt(params.col); break;
+                        case 'clearCell':
+                            syncInputs(); undoManager.save(tableData);
+                            tableData[params.row][params.col]=''; renderTable(); updateChart(); toast('已清空单元格'); break;
+                        case 'clearRow':
+                            syncInputs(); undoManager.save(tableData);
+                            for(var c=1;c<tableData[params.row].length;c++) tableData[params.row][c]='';
+                            renderTable(); updateChart(); toast('已清空行数据'); break;
+                        case 'clearAll': resetData(); break;
+                    }
+                });
+                window.electronAPI.onSystemThemeChanged(function(theme) {
+                    if (!localStorage.getItem('theme')) setTheme(theme);
+                });
+            }
+
+            // ==================== Init ====================
+            function init() {
+                syncThemeIcon();
+                setupWindowControls();
+                setupPanelSplitter();
+                initTableData();
+                renderTable();
+                setChartType('line');
+                setupDragDrop();
+                setupContextMenu();
+                updateStatusBar();
+                undoManager.save(tableData);
+                setTimeout(updateChart, 100);
+
+                console.log('📊 数据可视化工具 v2');
+                console.log('  · 6种图表 · CSV/Excel导入 · 拖放导入');
+                console.log('  · Ctrl+S 保存 / Ctrl+O 打开 / Ctrl+Z 撤销');
+                console.log('  · Ctrl+1~6 切换图表 / Ctrl+Shift+I 主题');
+            }
+
+            init();
+        })();
+    </script>
+</body>
+</html>
